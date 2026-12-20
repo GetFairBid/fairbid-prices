@@ -1389,6 +1389,7 @@ function renderCollection(){
           '<div class="rowbtns">' +
           '<button class="btn secondary small" data-edit-coll="' + esc(e.entryId) + '">Edit</button>' +
           '<button class="btn secondary small" data-ebay="' + esc(e.entryId) + '">eBay</button>' +
+          '<button class="btn secondary small" data-tcg="' + esc(e.entryId) + '">TCGplayer</button>' +
           '<button class="btn danger small" data-remove-coll="' + esc(e.entryId) + '">Remove</button>' +
           '</div></div>' +
           '<div class="rowprice"><div class="mkt">' + usd(line) + '</div><div class="msrp">market</div></div></li>';
@@ -1434,6 +1435,7 @@ function renderChase(){
           '<button class="btn small" data-gotit="' + esc(e.entryId) + '">Got it</button>' +
           '<button class="btn secondary small" data-edit-chase="' + esc(e.entryId) + '">Edit</button>' +
           '<button class="btn secondary small" data-ebay="' + esc(e.entryId) + '">eBay</button>' +
+          '<button class="btn secondary small" data-tcg="' + esc(e.entryId) + '">TCGplayer</button>' +
           '<button class="btn danger small" data-remove-chase="' + esc(e.entryId) + '">Remove</button>' +
           '</div></div>' +
           '<div class="rowprice"><div class="msrp">MARKET</div><div class="mkt">' + usd(m) + '</div></div></li>';
@@ -1666,6 +1668,12 @@ document.addEventListener('click', e => {
       queueDelete(e2, 'chase');
       saveLibrary(); renderAll(); toast('Removed');
     }
+  } else if (d.tcg){
+    const e2 = library.collection.find(x => x.entryId === d.tcg) ||
+               library.chase.find(x => x.entryId === d.tcg);
+    if (e2 && e2.productId) window.open(
+      'https://www.tcgplayer.com/product/' + e2.productId,
+      '_blank', 'noopener');
   } else if (d.ebay){
     const e2 = library.collection.find(x => x.entryId === d.ebay) ||
                library.chase.find(x => x.entryId === d.ebay);
