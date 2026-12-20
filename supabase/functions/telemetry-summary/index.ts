@@ -5,8 +5,11 @@
 // so Sam cannot read the "Wrong?" taps users send. This function is
 // the one locked read path: it runs server-side with the auto-
 // provided service-role key (bypasses RLS, never leaves Supabase)
-// and returns ONLY aggregates + the latest correction_wrong rows.
-// No feedback message/email, no OCR text, no session ids in full.
+// and returns aggregates + the latest correction_wrong rows. With
+// ?feedback=N (Dec 20, 2026, tester feedback review) it ALSO returns
+// the latest N feedback submissions in full (message + optional
+// reply email) so Sam can triage tester problems/suggestions for
+// Paul — still secret-gated, bounded, no OCR text, no session ids.
 //
 // Auth: caller must send header  x-telemetry-secret: <secret>
 // matching the Supabase secret TELEMETRY_SUMMARY_SECRET. The secret
@@ -20,6 +23,14 @@
 // Request:  GET /functions/v1/telemetry-summary?days=30&wrong=20
 //             days:  window for aggregates, 1..90, default 30
 //             wrong: latest correction_wrong rows, 0..50, default 20
+//             feedback: latest feedback submissions in full,
+//               0..50, default 0 (counts only, as before)
+//           POST same URL, JSON body, secret header still required:
+//             { "action": "feedback_status", "id": "<uuid>",
+//               "status": "reviewed" | "done" | "wontfix" |
+//                         "new" | "read" | "spam" }
+//             -> 200 { updated: { id, status, type, created_at } }
+//                400 bad id/status · 404 no such submission
 // Response: 200 { generated_at, window_days, truncated,
 //                 telemetry: { total, by_event_type, first_seen,
 //                   last_seen, wrong_rate_vs_scans, japanese_likely,
@@ -30,7 +41,9 @@
 //                   tier, confidence, source, candidates,
 //                   correction, app_version, device } ],
 //                 feedback: { total, by_type, by_status,
-//                   last_seen } }
+//                   last_seen, latest: [ { id, created_at, type,
+//                     message, email, app_version, device,
+//                     platform, status } ] } }
 //           401 bad/missing secret · 405 method ·
 //           503 secret/service key not set · 502 table read failed.
 //
@@ -100,13 +113,15 @@ async function readRows(
       `?select=${encodeURIComponent(select)}` +
       `&created_at=gte.${encodeURIComponent(sinceIso)}` +
       `&order=created_at.desc`;
+    // New sb_secret_ keys go in apikey only; legacy JWT service keys also as Bearer.
+    const headers: Record<string, string> = {
+      apikey: key,
+      Range: `${rows.length}-${rows.length + want - 1}`,
+      "Range-Unit": "items",
+    };
+    if (!key.startsWith("sb_")) headers.Authorization = `Bearer ${key}`;
     const res = await fetch(url, {
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
-        Range: `${rows.length}-${rows.length + want - 1}`,
-        "Range-Unit": "items",
-      },
+      headers,
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) throw new Error(`${table} read ${res.status}`);
@@ -115,6 +130,53 @@ async function readRows(
     if (page.length < want) break;
   }
   return rows;
+}
+
+
+const FEEDBACK_STATUSES = [
+  "new",
+  "read",
+  "reviewed",
+  "done",
+  "wontfix",
+  "spam",
+] as const;
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function serviceHeaders(key: string): Record<string, string> {
+  // New sb_secret_ keys go in apikey only; legacy JWT service keys
+  // also as Bearer (same rule as readRows).
+  const headers: Record<string, string> = { apikey: key };
+  if (!key.startsWith("sb_")) headers.Authorization = `Bearer ${key}`;
+  return headers;
+}
+
+// Secret-gated status update for feedback triage. Service-role
+// PATCH by id; returns the updated row summary or null if absent.
+async function updateFeedbackStatus(
+  base: string,
+  key: string,
+  id: string,
+  status: string,
+): Promise<Obj | null> {
+  const url = `${base}/rest/v1/feedback_submissions` +
+    `?id=eq.${encodeURIComponent(id)}` +
+    `&select=${encodeURIComponent("id,status,type,created_at")}`;
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers: {
+      ...serviceHeaders(key),
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify({ status }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`feedback update ${res.status}`);
+  const rows = await res.json() as Obj[];
+  return rows.length ? rows[0] : null;
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -138,9 +200,42 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json({ error: "service key unavailable" }, 503);
   }
 
+  // Feedback triage status update (POST). GET summary below is
+  // unchanged for existing callers.
+  if (req.method === "POST") {
+    let body: Obj;
+    try {
+      body = await req.json() as Obj;
+    } catch (_) {
+      return json({ error: "invalid json body" }, 400);
+    }
+    if (body["action"] !== "feedback_status") {
+      return json({ error: "unknown action" }, 400);
+    }
+    const id = String(body["id"] ?? "");
+    const status = String(body["status"] ?? "");
+    if (!UUID_RE.test(id)) {
+      return json({ error: "id must be a uuid" }, 400);
+    }
+    if (!(FEEDBACK_STATUSES as readonly string[]).includes(status)) {
+      return json(
+        { error: `status must be one of ${FEEDBACK_STATUSES.join(", ")}` },
+        400,
+      );
+    }
+    try {
+      const updated = await updateFeedbackStatus(base, serviceKey, id, status);
+      if (!updated) return json({ error: "submission not found" }, 404);
+      return json({ updated });
+    } catch (_) {
+      return json({ error: "feedback update failed" }, 502);
+    }
+  }
+
   const params = new URL(req.url).searchParams;
   const days = clampInt(params.get("days"), 30, 1, 90);
   const wrongLimit = clampInt(params.get("wrong"), 20, 0, 50);
+  const feedbackLimit = clampInt(params.get("feedback"), 0, 0, 50);
   const sinceIso = new Date(Date.now() - days * 86_400_000).toISOString();
 
   let telemetry: Obj[];
@@ -153,7 +248,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
         "overlay_telemetry",
         "created_at,event_type,matched_name,matched_set,matched_number," +
           "matched_variant,tier,confidence,source,candidates,correction," +
-          "japanese_likely,app_version,device",
+          "japanese_likely,app_version,device,visual_diag,visual_result," +
+          "card_presence,second_card",
         sinceIso,
         MAX_ROWS + 1, // +1 detects truncation
       ),
@@ -161,7 +257,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
         base,
         serviceKey,
         "feedback_submissions",
-        "created_at,type,status",
+        feedbackLimit > 0
+          ? "id,created_at,type,message,email,app_version,device,platform,status"
+          : "created_at,type,status",
         sinceIso,
         MAX_ROWS + 1,
       ),
@@ -175,7 +273,21 @@ Deno.serve(async (req: Request): Promise<Response> => {
   feedback = feedback.slice(0, MAX_ROWS);
 
   const wrong = telemetry.filter((r) => r["event_type"] === "correction_wrong");
-  const scans = telemetry.filter((r) => r["event_type"] === "scan").length;
+  const scanRows = telemetry.filter((r) => r["event_type"] === "scan");
+  const scans = scanRows.length;
+  const visualRows = telemetry.filter((r) =>
+    r["event_type"] === "visual_result"
+  );
+  // v1.5.2 JP trigger instrumentation: which stage eats JP
+  // lots (blk-*/wait-* diag on scans, trigger|diag on
+  // visual results), split by app version.
+  const visualField = (r: Obj, field: string): string => {
+    const v = r["visual_result"];
+    if (v && typeof v === "object") {
+      return String((v as Obj)[field] ?? "");
+    }
+    return "";
+  };
 
   const topWrong = Object.entries(
     tally(wrong, (r) =>
@@ -203,6 +315,41 @@ Deno.serve(async (req: Request): Promise<Response> => {
         ? Math.round((wrong.length / scans) * 10_000) / 10_000
         : null,
       japanese_likely: telemetry.filter((r) => r["japanese_likely"] === true).length,
+      by_visual_diag: tally(scanRows, (r) => String(r["visual_diag"] ?? "")),
+      // v1.5.10 second-card gate tally (reject reason /
+      // ok / possible) + version split.
+      by_second_reject: tally(scanRows, (r) => {
+        const v = r["second_card"];
+        return v && typeof v === "object"
+          ? String((v as Obj)["reject"] ?? "")
+          : "";
+      }),
+      by_second_reject_version: tally(
+        scanRows.filter((r) => {
+          const v = r["second_card"];
+          return v && typeof v === "object" &&
+            String((v as Obj)["reject"] ?? "") !== "";
+        }),
+        (r) => {
+          const v = r["second_card"] as Obj;
+          return `${String(r["app_version"] ?? "")}|${String(v["reject"] ?? "")}`;
+        },
+      ),
+      by_visual_diag_version: tally(
+        scanRows.filter((r) => String(r["visual_diag"] ?? "") !== ""),
+        (r) =>
+          `${String(r["app_version"] ?? "")}|${String(r["visual_diag"] ?? "")}`,
+      ),
+      by_visual_trigger: tally(visualRows, (r) => visualField(r, "trigger")),
+      by_visual_result_diag: tally(visualRows, (r) => visualField(r, "diag")),
+      by_visual_trigger_diag: tally(
+        visualRows,
+        (r) => `${visualField(r, "trigger")}|${visualField(r, "diag")}`,
+      ),
+      japanese_likely_by_version: tally(
+        telemetry.filter((r) => r["japanese_likely"] === true),
+        (r) => String(r["app_version"] ?? ""),
+      ),
       by_tier_wrong: tally(wrong, (r) => String(r["tier"] ?? "")),
       by_source_wrong: tally(wrong, (r) => String(r["source"] ?? "")),
       top_wrong_cards: topWrong,
@@ -227,6 +374,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
       by_type: tally(feedback, (r) => String(r["type"] ?? "")),
       by_status: tally(feedback, (r) => String(r["status"] ?? "")),
       last_seen: feedback.length ? feedback[0]["created_at"] : null,
+      // Full submissions only when ?feedback=N asked for them;
+      // default counts-only response is byte-compatible in shape.
+      latest: feedback.slice(0, feedbackLimit).map((r) => ({
+        id: r["id"],
+        created_at: r["created_at"],
+        type: r["type"],
+        message: r["message"],
+        email: r["email"] ?? null,
+        app_version: r["app_version"],
+        device: r["device"],
+        platform: r["platform"],
+        status: r["status"],
+      })),
     },
   });
 });
