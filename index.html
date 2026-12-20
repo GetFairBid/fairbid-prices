@@ -24,7 +24,7 @@ html,body{margin:0;padding:0;}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   background:var(--cream); color:var(--ink); font-size:14px; line-height:1.35;
-  padding-bottom:calc(58px + env(safe-area-inset-bottom));
+  padding-bottom:calc(122px + env(safe-area-inset-bottom)); /* tester banner + nav */
 }
 header{
   position:sticky; top:0; z-index:20; background:var(--green); color:var(--cream);
@@ -60,6 +60,25 @@ main{max-width:760px; margin:0 auto; padding:8px 10px 4px;}
   border:1px solid var(--line); border-radius:8px; padding:0 9px; min-height:38px;
 }
 .count{font-size:11.5px; color:var(--muted); margin:0 2px 6px;}
+/* Bulk-add by search (v1.6.2) */
+.bulkrow{display:flex; align-items:center; gap:8px; margin:0 0 6px;}
+.bulkrow .count{flex:1; margin:0;}
+.bulkbar{
+  position:sticky; bottom:calc(122px + env(safe-area-inset-bottom)); z-index:15;
+  background:#fff; border:1px solid var(--green); border-radius:11px;
+  padding:9px 11px; margin-top:8px; box-shadow:0 4px 14px rgba(10,30,20,.18);
+}
+.bulkbar .top{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+.bulkbar .sel{font-weight:800;}
+.bulkbar select{
+  flex:1 1 120px; min-width:0; font-size:13px; padding:6px;
+  border:1px solid var(--line); border-radius:8px; background:#fff; min-height:36px;
+}
+.bulkbar .hint{font-size:11.5px; color:var(--muted); margin:4px 0 7px;}
+.bulkbar .btn{width:100%;}
+.bulkbar .btn:disabled{opacity:.45;}
+ul.rows li.bulk-on{background:rgba(11,93,59,.10);}
+.bulkcheck{width:20px; height:20px; flex:0 0 20px; accent-color:var(--green);}
 ul.rows{list-style:none; margin:0; padding:0; background:var(--card);
   border:1px solid var(--line); border-radius:11px; overflow:hidden;}
 ul.rows li{
@@ -122,6 +141,23 @@ nav#bottomnav button{
 }
 nav#bottomnav button .ico{display:block; font-size:18px; line-height:1.1;}
 nav#bottomnav button.on{color:#fff; box-shadow:inset 0 3px 0 var(--mint);}
+/* TEMP tester-stage banner (Paul Dec 20 2026): remove
+   this block + #tester-banner + TESTER_STAGE_UI before
+   public launch. */
+#tester-banner{
+  position:fixed; left:0; right:0; z-index:29;
+  bottom:calc(52px + env(safe-area-inset-bottom));
+  background:var(--green); color:var(--cream);
+  display:flex; align-items:center; gap:10px;
+  padding:7px 12px; font-size:12.5px; line-height:1.3;
+}
+#tester-banner .msg{flex:1; min-width:0;}
+#tester-banner a.report{
+  flex:0 0 auto; background:var(--cream); color:var(--green);
+  font-weight:800; text-decoration:none; border-radius:8px;
+  padding:8px 12px; min-height:36px; display:inline-flex;
+  align-items:center;
+}
 .overlay{
   position:fixed; inset:0; z-index:40; background:rgba(10,30,20,.55);
   display:none; align-items:flex-end; justify-content:center;
@@ -165,7 +201,7 @@ form .check input{width:20px; height:20px; min-height:0;}
 .err{color:var(--red); font-size:12.5px; font-weight:600;}
 .loading{padding:26px 10px; text-align:center; color:var(--muted);}
 .toast{
-  position:fixed; left:50%; transform:translateX(-50%); bottom:calc(66px + env(safe-area-inset-bottom));
+  position:fixed; left:50%; transform:translateX(-50%); bottom:calc(126px + env(safe-area-inset-bottom));
   background:var(--ink); color:#fff; padding:9px 16px; border-radius:999px; font-size:13px;
   z-index:60; display:none; max-width:92vw; text-align:center;
 }
@@ -192,8 +228,10 @@ form .check input{width:20px; height:20px; min-height:0;}
       </select>
       <label class="toggle"><input type="checkbox" id="sealed-msrp"> MSRP only</label>
     </div>
-    <p class="count" id="sealed-count"></p>
+    <div class="bulkrow"><p class="count" id="sealed-count"></p>
+      <button type="button" class="btn secondary small" id="sealed-bulk-toggle">☑ Select multiple</button></div>
     <div id="sealed-list"><div class="loading">Loading sealed prices…</div></div>
+    <div class="bulkbar" id="sealed-bulkbar" style="display:none"></div>
   </section>
 
   <section class="tab" id="tab-cards">
@@ -207,11 +245,14 @@ form .check input{width:20px; height:20px; min-height:0;}
         <option value="name">Name A–Z</option>
       </select>
     </div>
-    <p class="count" id="cards-count"></p>
+    <div class="bulkrow"><p class="count" id="cards-count"></p>
+      <button type="button" class="btn secondary small" id="cards-bulk-toggle">☑ Select multiple</button></div>
     <div id="cards-list"><div class="loading">Loading card prices…</div></div>
+    <div class="bulkbar" id="cards-bulkbar" style="display:none"></div>
   </section>
 
   <section class="tab" id="tab-collection">
+    <div class="controls" id="collection-switcher"></div>
     <div class="subtabs" role="tablist" aria-label="Collection">
       <button type="button" data-collview="collection" class="on">Collection</button>
       <button type="button" data-collview="pending" id="pending-subtab">Pending</button>
@@ -221,11 +262,22 @@ form .check input{width:20px; height:20px; min-height:0;}
   </section>
 
   <section class="tab" id="tab-chase">
+    <div class="controls" id="chase-switcher"></div>
     <div id="chase-body"></div>
   </section>
 
 </main>
 <footer id="footer"></footer>
+
+<!-- TEMP tester-stage banner (Paul Dec 20 2026): persistent
+     on all web tabs during closed testing. Remove with
+     #tester-banner CSS + TESTER_STAGE_UI before public. -->
+<div id="tester-banner" role="region" aria-label="Tester feedback">
+  <span class="msg"><b>Testing FairBid?</b> In the Android overlay,
+  tap the big red <b>WRONG CARD</b> bar whenever the overlay
+  doesn't match the card shown. Report a problem or suggest an idea:</span>
+  <a class="report" href="mailto:getfairbid@gmail.com?subject=FairBid%20tester%20report%20or%20suggestion&amp;body=Problem%20or%20suggestion%3F%0A%0AWhat%20happened%2C%20or%20what%20would%20you%20like%20to%20see%3F%0A">Report / Suggest</a>
+</div>
 
 <nav id="bottomnav">
   <button data-tab="sealed" class="on"><span class="ico">▦</span>Sealed</button>
@@ -238,8 +290,17 @@ form .check input{width:20px; height:20px; min-height:0;}
 <div class="toast" id="toast"></div>
 <script>
 'use strict';
+/* TEMP tester-stage UI flag (Paul Dec 20 2026): set
+   false / remove banner before public launch. */
+const TESTER_STAGE_UI = true;
+if (!TESTER_STAGE_UI) {
+  const tb = document.getElementById('tester-banner');
+  if (tb) tb.style.display = 'none';
+  document.body.style.paddingBottom =
+    'calc(58px + env(safe-area-inset-bottom))';
+}
 /* FairBid web — static single-page app. Data: daily price files from the
-   FairBid-Prices GitHub repo. Library: localStorage, schema v2 (same shape
+   FairBid-Prices GitHub repo. Library: localStorage, schema v3 multi-collection (same shape
    as the Android app export). Optional Google sign-in syncs the
    library via Supabase; guest mode is local-only. No tracking. */
 const DATA_BASES = ['https://getfairbid.app/',
@@ -315,31 +376,136 @@ let cardByKey = new Map();  // 'card:<id>:<variant>' -> row
 let cardIndex = null;       // {tokens:[sorted], postings:Map, byNumber:Map}
 let jpMap = null;           // '<enId>|<enVariant>' -> [jpId, jpCents, jpSet, jpNumber]
 let library = loadLibrary();
+/* Bulk-add by search (v1.6.2): selection Maps persist across
+   query/filter changes; target defaults to active collection.
+   Defaults NM/Raw (cards), qty 1, price paid blank. */
+const bulk = {
+  sealed: {on:false, selected:new Map(), target:null},
+  cards: {on:false, selected:new Map(), target:null}
+};
+function bulkTarget(which){
+  const b = bulk[which];
+  if (!b.target || !library.collections.some(c => c.id === b.target))
+    b.target = library.activeCollectionId;
+  return b.target;
+}
+function renderBulkBar(which){
+  const b = bulk[which], bar = $('#' + which + '-bulkbar');
+  const toggle = $('#' + which + '-bulk-toggle');
+  if (toggle) toggle.textContent = b.on ? '✕ Done' : '☑ Select multiple';
+  if (!bar) return;
+  if (!b.on){ bar.style.display = 'none'; bar.innerHTML = ''; return; }
+  const target = bulkTarget(which), n = b.selected.size;
+  bar.style.display = '';
+  bar.innerHTML =
+    '<div class="top"><span class="sel">' + n + ' selected</span>' +
+    '<button type="button" class="btn secondary small" data-bulk-clear="' + which + '"' +
+      (n ? '' : ' disabled') + '>Clear</button>' +
+    '<label>Add to:</label><select data-bulk-target="' + which + '" aria-label="Add to which collection">' +
+    library.collections.map(c => '<option value="' + esc(c.id) + '"' +
+      (c.id === target ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') +
+    '</select></div>' +
+    '<div class="hint">' + (which === 'cards'
+      ? 'Tap cards to select — selection stays while you search. Added as NM, quantity 1, no price paid; edit any entry afterward to adjust.'
+      : 'Tap products to select — selection stays while you search. Added quantity 1, no price paid; edit any entry afterward to adjust.') + '</div>' +
+    '<button type="button" class="btn" data-bulk-add="' + which + '"' + (n ? '' : ' disabled') +
+      '>Add ' + n + ' to ' + esc(collectionName(target)) + '</button>';
+}
+function bulkToggle(which){
+  const b = bulk[which];
+  b.on = !b.on;
+  if (b.on) b.target = library.activeCollectionId;
+  if (which === 'sealed') renderSealed(); else renderCards();
+}
+function bulkAdd(which){
+  const b = bulk[which];
+  if (!b.selected.size) return;
+  const target = bulkTarget(which), now = Date.now();
+  let i = 0;
+  for (const it of b.selected.values()){
+    const entry = {entryId:'bulk-' + it.kind + '-' + it.productId + '-' + now + '-' + (i++) +
+        '-' + Math.random().toString(36).slice(2,7),
+      collectionId: target, productId: it.productId, kind: it.kind,
+      variant: it.variant, number: it.number, rarity: it.rarity,
+      condition: (it.kind === 'card' || it.kind === 'card-jp') ? 'NM' : null,
+      grade: (it.kind === 'card' || it.kind === 'card-jp') ? 'Raw' : null,
+      name: it.name, set: it.set, type: it.type,
+      lastKnownMarket: it.lastKnownMarket, msrp: it.msrp,
+      quantity: 1, pricePaidEach: null, dateAcquired: todayIso(),
+      addedAtMs: now, updatedAtMs: now};
+    library.collection.push(entry);
+    touchEntry(entry, 'collection');
+  }
+  const n = b.selected.size;
+  b.selected.clear();
+  saveLibrary(); renderAll();
+  toast('Added ' + n + (which === 'cards' ? ' card' : ' sealed product') + (n === 1 ? '' : 's') +
+    ' to ' + collectionName(target) + (which === 'cards' ? ' (NM, qty 1)' : ' (qty 1)') +
+    ' — edit any entry to adjust');
+}
 
+/* Named collections (v1.6.0): each collection scopes its own
+   collection items, chase list and pending wins (one per kid /
+   themed binder). Pre-v3 data migrates into "My Collection".
+   Free for everyone. Mirrors lib/models/library_item.dart. */
+const DEFAULT_COLLECTION_ID = 'default';
+function normalizeLibrary(d){
+  const lib = {schemaVersion:3,
+    collections: Array.isArray(d && d.collections) ? d.collections.filter(c => c && c.id) : [],
+    activeCollectionId: (d && d.activeCollectionId) || DEFAULT_COLLECTION_ID,
+    deletedCollections: Array.isArray(d && d.deletedCollections) ? d.deletedCollections.filter(c => c && c.id) : [],
+    collection: Array.isArray(d && d.collection) ? d.collection : [],
+    chase: Array.isArray(d && d.chase) ? d.chase : [],
+    pending: Array.isArray(d && d.pending) ? d.pending : []};
+  const seen = new Set();
+  lib.collections = lib.collections.filter(c => !seen.has(c.id) && seen.add(c.id));
+  for (const c of lib.collections){
+    c.name = String(c.name || '').trim() || 'My Collection';
+    c.createdAtMs = c.createdAtMs || 0;
+    c.updatedAtMs = c.updatedAtMs || 0;
+  }
+  if (!lib.collections.length)
+    lib.collections.push({id:DEFAULT_COLLECTION_ID, name:'My Collection', createdAtMs:0, updatedAtMs:0});
+  if (!lib.collections.some(c => c.id === lib.activeCollectionId))
+    lib.activeCollectionId = lib.collections[0].id;
+  const ids = new Set(lib.collections.map(c => c.id));
+  for (const list of ['collection','chase','pending'])
+    for (const e of lib[list])
+      if (!ids.has(e.collectionId))
+        e.collectionId = ids.has(DEFAULT_COLLECTION_ID) ? DEFAULT_COLLECTION_ID : lib.collections[0].id;
+  return lib;
+}
 function loadLibrary(){
   try {
     const raw = localStorage.getItem(LIB_KEY);
-    if (!raw) return {schemaVersion:2, collection:[], chase:[], pending:[]};
+    if (!raw) return normalizeLibrary(null);
     const d = JSON.parse(raw);
     if (!d || !Array.isArray(d.collection) || !Array.isArray(d.chase))
-      return {schemaVersion:2, collection:[], chase:[], pending:[]};
-    return {schemaVersion:2, collection:d.collection, chase:d.chase,
-            pending:Array.isArray(d.pending) ? d.pending : []};
-  } catch(e){ return {schemaVersion:2, collection:[], chase:[], pending:[]}; }
+      return normalizeLibrary(null);
+    return normalizeLibrary(d);
+  } catch(e){ return normalizeLibrary(null); }
 }
 function saveLibrary(){
-  try { localStorage.setItem(LIB_KEY, JSON.stringify(
-    {schemaVersion:2, collection:library.collection, chase:library.chase,
-     pending:library.pending || []})); }
+  try { localStorage.setItem(LIB_KEY, JSON.stringify(normalizeLibrary(library))); }
   catch(e){ toast('Could not save — browser storage is full or blocked.'); }
 }
+const activeCollection = () =>
+  library.collections.find(c => c.id === library.activeCollectionId) || library.collections[0];
+const activeName = () => activeCollection().name;
+const collectionName = id => {
+  const c = library.collections.find(x => x.id === id);
+  return c ? c.name : 'Synced collection';
+};
+const collItems = () => library.collection.filter(e => e.collectionId === library.activeCollectionId);
+const chaseItems = () => library.chase.filter(e => e.collectionId === library.activeCollectionId);
+const pendingItems = () => (library.pending || []).filter(e => e.collectionId === library.activeCollectionId);
 const libKey = e => (e.kind || 'sealed') + ':' + e.productId + ':' + (e.variant || '');
 function ownedQty(kind, id, variant){
-  return library.collection.filter(e => (e.kind||'sealed')===kind && e.productId===id && (e.variant||'')===(variant||''))
+  return collItems().filter(e => (e.kind||'sealed')===kind && e.productId===id && (e.variant||'')===(variant||''))
     .reduce((s,e) => s + (e.quantity||1), 0);
 }
 function chaseEntry(kind, id, variant){
-  return library.chase.find(e => (e.kind||'sealed')===kind && e.productId===id && (e.variant||'')===(variant||'')) || null;
+  return chaseItems().find(e => (e.kind||'sealed')===kind && e.productId===id && (e.variant||'')===(variant||'')) || null;
 }
 function liveMarket(e){
   if ((e.kind||'sealed') === 'card' || (e.kind||'sealed') === 'card-jp'){
@@ -471,6 +637,7 @@ let outbox = loadJson(OUTBOX_KEY) || [];   // [{entryId, op, listType, kind, pay
 let syncMeta = loadJson(SYNC_META_KEY) || {}; // {userId, cursor, lastSyncAt}
 let syncState = 'idle';                    // idle | syncing | error | offline
 let syncTimer = null, syncInFlight = false, syncQueued = false;
+let collectionsSchemaReady = false, collectionsSyncPending = false;
 
 function loadJson(key){
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; }
@@ -492,7 +659,7 @@ function ensureEntryMeta(){
   return changed;
 }
 function queueOutbox(op, entry, listType){
-  const kind = entry.kind === 'card' ? 'card' : 'sealed';
+  const kind = (entry.kind === 'card' || entry.kind === 'card-jp') ? entry.kind : 'sealed';
   const payload = JSON.parse(JSON.stringify(entry));
   payload.kind = kind;
   const item = {entryId: entry.entryId, op: op === 'delete' ? 'delete' : 'upsert',
@@ -535,7 +702,9 @@ function syncStatusText(){
   if (syncState === 'error') return 'Sync hit a problem — will retry (' + pendingCount() + ' pending).';
   const last = syncMeta.lastSyncAt ? new Date(syncMeta.lastSyncAt).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : null;
   return (last ? 'Synced ' + last + '.' : 'Signed in.') +
-    (pendingCount() ? ' ' + pendingCount() + ' change(s) pending.' : '');
+    (pendingCount() ? ' ' + pendingCount() + ' change(s) pending.' : '') +
+    (collectionsSyncPending
+      ? ' Collection names are saved on this device; name sync is pending a database update.' : '');
 }
 function updateAccountBtn(){
   const b = $('#account-btn');
@@ -672,6 +841,10 @@ function mergeRemote(rows){
   let changed = false;
   for (const row of rows){
     const remoteMs = (row.payload && row.payload.updatedAtMs) || Date.parse(row.updated_at) || 0;
+    const rowCollectionId = (row.payload && row.payload.collectionId) ||
+      row.collection_id || DEFAULT_COLLECTION_ID;
+    if (!row.deleted_at && library.deletedCollections.some(
+        d => d.id === rowCollectionId && d.updatedAtMs >= remoteMs)) continue;
     const local = findLocal(row.entry_id);
     const queued = outbox.find(o => o.entryId === row.entry_id);
     if (row.deleted_at){
@@ -685,13 +858,13 @@ function mergeRemote(rows){
     }
     if (!local){
       if (queued && queued.op === 'delete' && queued.updatedAtMs >= remoteMs) continue;
-      const entry = Object.assign({}, row.payload, {entryId: row.entry_id, updatedAtMs: remoteMs});
+      const entry = Object.assign({}, row.payload, {entryId: row.entry_id, updatedAtMs: remoteMs, collectionId: rowCollectionId});
       library[row.list_type].push(entry);
       changed = true;
     } else if (remoteMs > (local.entry.updatedAtMs || 0)){
       library[local.list] = library[local.list].filter(x => x !== local.entry);
       library[row.list_type].push(Object.assign({}, row.payload,
-        {entryId: row.entry_id, updatedAtMs: remoteMs}));
+        {entryId: row.entry_id, updatedAtMs: remoteMs, collectionId: rowCollectionId}));
       if (queued && queued.updatedAtMs <= remoteMs)
         outbox = outbox.filter(o => o !== queued);
       changed = true;
@@ -699,21 +872,113 @@ function mergeRemote(rows){
       queueOutbox('upsert', local.entry, local.list);
     }
   }
-  // Chase: one entry per product+variant — keep newest, tombstone the rest.
+  // Chase: one entry per product+variant PER COLLECTION — keep
+  // newest, tombstone the rest.
+  const chaseKey = e => e.collectionId + '|' + libKey(e);
   const byKey = new Map();
   for (const e of library.chase){
-    const k = libKey(e), prev = byKey.get(k);
+    const k = chaseKey(e), prev = byKey.get(k);
     if (!prev || (e.updatedAtMs||0) > (prev.updatedAtMs||0)) byKey.set(k, e);
   }
   if (byKey.size !== library.chase.length){
     for (const e of library.chase)
-      if (byKey.get(libKey(e)) !== e) queueOutbox('delete', e, 'chase');
+      if (byKey.get(chaseKey(e)) !== e) queueOutbox('delete', e, 'chase');
     library.chase = [...byKey.values()];
     changed = true;
   }
+  // Entries naming a collection we have no name for yet (name
+  // sync pending the SQL) get a placeholder so scope survives.
+  const known = new Set(library.collections.map(c => c.id));
+  for (const list of ['collection','chase'])
+    for (const e of library[list])
+      if (e.collectionId && !known.has(e.collectionId)){
+        known.add(e.collectionId);
+        library.collections.push({id:e.collectionId, name:'Synced collection', createdAtMs:0, updatedAtMs:0});
+        changed = true;
+      }
   storeJson(OUTBOX_KEY, outbox);
   if (changed) saveLibrary();
   return changed;
+}
+
+/* Named-collection sync (v1.6.0): pull/merge/push the
+   collections table. Until supabase/multi-collection.sql runs,
+   this fails quietly — entries still sync via payload
+   collectionId and names re-push on every sync. */
+async function pullCollections(){
+  try {
+    const rows = await (await restFetch(
+      '/rest/v1/collections?select=*&order=updated_at.asc')).json();
+    collectionsSchemaReady = true;
+    collectionsSyncPending = false;
+    const remote = new Map();
+    let changed = false;
+    for (const row of rows){
+      const id = row.collection_id;
+      if (!id) continue;
+      remote.set(id, row);
+      const remoteMs = Date.parse(row.updated_at) || 0;
+      const local = library.collections.find(c => c.id === id);
+      const tomb = library.deletedCollections.find(d => d.id === id);
+      if (row.deleted_at){
+        if (local && remoteMs >= (local.updatedAtMs || 0)){
+          for (const list of ['collection','chase'])
+            for (const e of library[list].filter(x => x.collectionId === id))
+              queueOutbox('delete', e, list);
+          library.collection = library.collection.filter(x => x.collectionId !== id);
+          library.chase = library.chase.filter(x => x.collectionId !== id);
+          library.pending = (library.pending || []).filter(x => x.collectionId !== id);
+          library.collections = library.collections.filter(c => c.id !== id);
+          changed = true;
+        }
+        if (!tomb || remoteMs > tomb.updatedAtMs){
+          library.deletedCollections = library.deletedCollections.filter(d => d.id !== id);
+          library.deletedCollections.push({id, updatedAtMs: remoteMs});
+          changed = true;
+        }
+      } else if (tomb && tomb.updatedAtMs >= remoteMs){
+        continue;
+      } else if (!local){
+        library.collections.push({id,
+          name: String(row.name || '').trim() || 'My Collection',
+          createdAtMs: remoteMs, updatedAtMs: remoteMs});
+        library.deletedCollections = library.deletedCollections.filter(d => d.id !== id);
+        changed = true;
+      } else if (remoteMs > (local.updatedAtMs || 0)){
+        if (String(row.name || '').trim()) local.name = String(row.name).trim();
+        local.updatedAtMs = remoteMs;
+        changed = true;
+      }
+    }
+    library = normalizeLibrary(library);
+    if (changed) saveLibrary();
+    return remote;
+  } catch(e){
+    collectionsSchemaReady = false;
+    collectionsSyncPending = true;
+    return null;
+  }
+}
+async function pushCollections(s, remote){
+  const remoteMsOf = id => remote.has(id) ? (Date.parse(remote.get(id).updated_at) || 0) : -1;
+  const rows = [];
+  for (const c of library.collections)
+    if ((c.updatedAtMs || 0) > remoteMsOf(c.id))
+      rows.push({user_id:s.user.id, collection_id:c.id, name:c.name,
+        updated_at:new Date(c.updatedAtMs || 0).toISOString(), deleted_at:null});
+  for (const d of library.deletedCollections)
+    if (d.updatedAtMs > remoteMsOf(d.id))
+      rows.push({user_id:s.user.id, collection_id:d.id, name:'',
+        updated_at:new Date(d.updatedAtMs).toISOString(),
+        deleted_at:new Date(d.updatedAtMs).toISOString()});
+  if (!rows.length) return;
+  try {
+    await restFetch('/rest/v1/collections?on_conflict=user_id,collection_id', {
+      method:'POST',
+      headers:{'Content-Type':'application/json',
+        Prefer:'resolution=merge-duplicates,return=minimal'},
+      body: JSON.stringify(rows)});
+  } catch(e){ collectionsSyncPending = true; }
 }
 async function syncNow(reason){
   if (!session) return;
@@ -724,11 +989,13 @@ async function syncNow(reason){
     const s = await freshSession();
     if (!s){ syncState = 'idle'; return; }
     ensureEntryMeta();
+    const remoteCollections = await pullCollections();
     const firstSync = !syncMeta.cursor;
     let path = '/rest/v1/library_entries?select=*&order=updated_at.asc';
     if (syncMeta.cursor) path += '&updated_at=gt.' + encodeURIComponent(syncMeta.cursor);
     const rows = await (await restFetch(path)).json();
     let changed = mergeRemote(rows);
+    if (remoteCollections) await pushCollections(s, remoteCollections);
     let cursor = syncMeta.cursor;
     for (const row of rows) if (!cursor || row.updated_at > cursor) cursor = row.updated_at;
     if (firstSync){
@@ -758,11 +1025,14 @@ async function syncNow(reason){
         const kind = rawKind === 'sealed' ? 'sealed' : 'card';
         const payload = Object.assign({}, o.payload,
           {kind: rawKind, entryId: o.entryId, updatedAtMs: o.updatedAtMs});
-        return {user_id: s.user.id, entry_id: o.entryId,
+        const row = {user_id: s.user.id, entry_id: o.entryId,
           list_type: o.listType === 'chase' ? 'chase' : 'collection', kind,
           library_key: libKey(payload), payload,
           updated_at: new Date(o.updatedAtMs).toISOString(),
           deleted_at: o.op === 'delete' ? new Date(o.updatedAtMs).toISOString() : null};
+        if (collectionsSchemaReady)
+          row.collection_id = payload.collectionId || DEFAULT_COLLECTION_ID;
+        return row;
       };
       const pushRows = items => restFetch(
         '/rest/v1/library_entries?on_conflict=user_id,entry_id', {
@@ -950,10 +1220,16 @@ function gapHtml(p){
     '<span class="' + (gap >= 0 ? 'gap-pos' : 'gap-neg') + '">' + signedUsd(gap) + ' (' + signedPct(pct) + ')</span>';
 }
 function libBadge(kind, id, variant){
-  const q = ownedQty(kind, id, variant), c = chaseEntry(kind, id, variant);
+  const match = e => (e.kind||'sealed')===kind && e.productId===id && (e.variant||'')===(variant||'');
   const bits = [];
-  if (c) bits.push('★ CHASE' + (c.targetPrice != null ? ' · target ' + usd(c.targetPrice) : ''));
-  if (q) bits.push('In collection ×' + q);
+  for (const c of library.chase.filter(match))
+    bits.push('★ CHASE · ' + collectionName(c.collectionId) +
+      (c.targetPrice != null ? ' · target ' + usd(c.targetPrice) : ''));
+  const owned = {};
+  for (const e of library.collection.filter(match))
+    owned[e.collectionId] = (owned[e.collectionId] || 0) + (e.quantity || 1);
+  for (const id2 of Object.keys(owned))
+    bits.push('In ' + collectionName(id2) + ' ×' + owned[id2]);
   return bits.length ? '<div class="badge">' + esc(bits.join('  ·  ')) + '</div>' : '';
 }
 function renderSealed(){
@@ -976,12 +1252,17 @@ function renderSealed(){
   $('#sealed-count').textContent = rows.length.toLocaleString() + ' sealed products' +
     (rows.length > 150 ? ' — showing first 150, search to narrow' : '');
   box.innerHTML = '<ul class="rows">' + rows.slice(0,150).map(p =>
-    '<li data-sealed="' + p.id + '"><div class="rowmain">' +
+    '<li data-sealed="' + p.id + '"' +
+    (bulk.sealed.on && bulk.sealed.selected.has(p.id) ? ' class="bulk-on"' : '') + '>' +
+    (bulk.sealed.on ? '<input type="checkbox" class="bulkcheck" tabindex="-1"' +
+      (bulk.sealed.selected.has(p.id) ? ' checked' : '') + '>' : '') +
+    '<div class="rowmain">' +
     '<div class="rowname">' + esc(p.name) + '</div>' +
     '<div class="rowsub">' + esc(p.set) + (p.type ? ' · ' + esc(p.type) : '') + '</div>' +
     libBadge('sealed', p.id, '') +
     '</div><div class="rowprice"><div class="mkt">' + usd(p.market_price) + '</div>' +
     '<div>' + gapHtml(p) + '</div></div></li>').join('') + '</ul>';
+  renderBulkBar('sealed');
 }
 
 /* ---------- cards tab ---------- */
@@ -1055,15 +1336,20 @@ function renderCards(){
   $('#cards-count').textContent = (searching ? rows.length.toLocaleString() + ' matching printings'
       : cardRows.length.toLocaleString() + ' printings — most valuable first, search by name/number/set') +
     (rows.length > 100 ? ' — showing first 100' : '');
-  box.innerHTML = '<ul class="rows">' + rows.slice(0,100).map(r =>
-    '<li data-card="' + esc(libKey({kind:r.kind, productId:r.id, variant:r.variant})) + '">' +
+  box.innerHTML = '<ul class="rows">' + rows.slice(0,100).map(r => {
+    const key = libKey({kind:r.kind, productId:r.id, variant:r.variant});
+    return '<li data-card="' + esc(key) + '"' +
+    (bulk.cards.on && bulk.cards.selected.has(key) ? ' class="bulk-on"' : '') + '>' +
+    (bulk.cards.on ? '<input type="checkbox" class="bulkcheck" tabindex="-1"' +
+      (bulk.cards.selected.has(key) ? ' checked' : '') + '>' : '') +
     '<img class="thumb" loading="lazy" alt="" src="https://tcgplayer-cdn.tcgplayer.com/product/' + r.id + '_200w.jpg" onerror="this.style.visibility=\'hidden\'">' +
     '<div class="rowmain"><div class="rowname">' + esc(r.name) + '</div>' +
     '<div class="rowsub">' + esc((r.lang === 'JP' ? 'JP · ' : '') + r.set) + (r.number ? ' · ' + esc(r.number) : '') +
     (r.variant ? ' · ' + esc(r.variant) : '') + (r.rarity ? ' · ' + esc(r.rarity) : '') + '</div>' +
     libBadge(r.kind, r.id, r.variant) +
     '</div><div class="rowprice"><div class="mkt">' + usd(r.market) + '</div>' +
-    '<div class="msrp">market</div></div></li>').join('') + '</ul>';
+    '<div class="msrp">market</div></div></li>'; }).join('') + '</ul>';
+  renderBulkBar('cards');
 }
 </script>
 <script>
@@ -1188,7 +1474,7 @@ function addForm(kind, id, variant, dest, preset){
   const paidPreset = preset && preset.pricePaidEach != null ? preset.pricePaidEach : '';
   openSheet(
     '<button class="close" onclick="closeSheet()">✕</button>' +
-    '<h2>' + (isColl ? 'Add to Collection' : 'Add to Chase') + '</h2>' +
+    '<h2>' + (isColl ? 'Add to ' + esc(activeName()) : 'Add to ' + esc(activeName()) + ' chase') + '</h2>' +
     '<div class="sub">' + esc(it.name) + ' · ' + esc(it.set) +
     (kind==='card' ? ' · ' + esc(it.number) + ' · ' + esc(it.variant) : '') + '</div>' +
     '<div class="kv"><div><div class="lbl">Market</div><div class="val small">' + usd(it.market) + '</div></div>' +
@@ -1208,8 +1494,8 @@ function addForm(kind, id, variant, dest, preset){
       : '<div class="field"><label>Target price (optional)</label>' +
         '<input id="f-target" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 40.00"></div>' +
         '<div class="field"><label>Notes (optional)</label><input id="f-notes" type="text" placeholder=""></div>') +
-    (kind==='card' ? condGradeFields(preset) : '') +
-    '<div class="actions"><button type="submit" class="btn">' + (isColl ? 'Add to Collection' : 'Add to Chase') + '</button>' +
+    (kind==='card' || kind==='card-jp' ? condGradeFields(preset) : '') +
+    '<div class="actions"><button type="submit" class="btn">' + (isColl ? 'Add to ' + esc(activeName()) : 'Add to ' + esc(activeName()) + ' chase') + '</button>' +
     '<button type="button" class="btn secondary" onclick="closeSheet()">Cancel</button></div></form>');
   const atMsrp = $('#f-atmsrp');
   if (atMsrp) atMsrp.addEventListener('change', () => {
@@ -1221,9 +1507,10 @@ function addForm(kind, id, variant, dest, preset){
     ev.preventDefault();
     const now = Date.now();
     const base = {entryId: (kind==='card' ? 'card-' : '') + id + '-' + now,
+      collectionId: (preset && preset.collectionId) || library.activeCollectionId,
       productId:id, kind, variant: it.variant, number: it.number, rarity: it.rarity,
-      condition: kind==='card' ? ($('#f-condition').value || null) : null,
-      grade: kind==='card' ? ($('#f-grade').value || null) : null,
+      condition: (kind==='card' || kind==='card-jp') ? ($('#f-condition').value || null) : null,
+      grade: (kind==='card' || kind==='card-jp') ? ($('#f-grade').value || null) : null,
       name: it.name, set: it.set, type: it.type,
       lastKnownMarket: it.lastKnownMarket, msrp: it.msrp, addedAtMs: now};
     if (isColl){
@@ -1233,7 +1520,7 @@ function addForm(kind, id, variant, dest, preset){
         pricePaidEach: paidRaw === '' ? null : parseFloat(paidRaw),
         dateAcquired: $('#f-date').value || null});
       library.collection.push(entry); touchEntry(entry, 'collection');
-      toast('Added to Collection');
+      toast('Added to ' + activeName());
     } else {
       const existing = chaseEntry(kind, id, it.variant);
       if (existing){ library.chase = library.chase.filter(e => e !== existing); queueDelete(existing, 'chase'); }
@@ -1242,7 +1529,7 @@ function addForm(kind, id, variant, dest, preset){
         targetPrice: tRaw === '' ? null : parseFloat(tRaw),
         notes: $('#f-notes').value || null});
       library.chase.push(entry); touchEntry(entry, 'chase');
-      toast(existing ? 'Chase entry updated' : 'Added to Chase');
+      toast(existing ? 'Chase entry updated' : 'Added to ' + activeName() + ' chase');
     }
     saveLibrary(); closeSheet(); renderAll();
   });
@@ -1330,7 +1617,7 @@ function assumedCostOf(e, packCost){
   return packCost.get(normalizeSetKey(e.set)) || null;
 }
 function renderCollection(){
-  const items = filtered(library.collection, 'collection');
+  const items = filtered(collItems(), 'collection');
   const packCost = packCostBySet();
   // Graded entries value at slab price when fetched (v1.4.28);
   // fetch only visible graded entries, cached.
@@ -1352,7 +1639,7 @@ function renderCollection(){
     libSort.collection === 'recent' ? (b.addedAtMs||0) - (a.addedAtMs||0) :
     valueOf(b)*(b.quantity||1) - valueOf(a)*(a.quantity||1));
   $('#collection-body').innerHTML =
-    '<div class="summary"><div class="lbl">Collection value</div><div class="big">' + usd(total) + '</div>' +
+    '<div class="summary"><div class="lbl">' + esc(activeName()) + ' value</div><div class="big">' + usd(total) + '</div>' +
     '<div class="grid"><div><div class="lbl">Items</div>' + units + ' (' + items.length + ' entries)</div>' +
     (gain == null ? '' :
       (paidKnown ? '<div><div class="lbl">Paid</div>' + usd(paidKnown) + '</div>' : '') +
@@ -1394,14 +1681,14 @@ function renderCollection(){
           '</div></div>' +
           '<div class="rowprice"><div class="mkt">' + usd(line) + '</div><div class="msrp">market</div></div></li>';
       }).join('') + '</ul>'
-    : '<div class="empty"><b>Nothing here yet.</b><br>Find an item in Sealed or Cards and tap “Add to Collection”, ' +
+    : '<div class="empty"><b>Nothing in ' + esc(activeName()) + ' yet.</b><br>Find an item in Sealed or Cards and tap “Add to ' + esc(activeName()) + '”, ' +
       'or import a FairBid library export below.</div>') +
     libraryToolbar();
   $('#coll-sort').value = libSort.collection;
   $('#coll-sort').addEventListener('change', e => { libSort.collection = e.target.value; renderCollection(); });
 }
 function renderChase(){
-  const items = filtered(library.chase, 'chase');
+  const items = filtered(chaseItems(), 'chase');
   // PSA 10 (or the entry's own grade) next to target (v1.4.28).
   ensureSlab(items.filter(e => isCardKind(e)).map(e => e.productId), renderChase);
   const chaseSlab = e => isCardKind(e)
@@ -1440,7 +1727,7 @@ function renderChase(){
           '</div></div>' +
           '<div class="rowprice"><div class="msrp">MARKET</div><div class="mkt">' + usd(m) + '</div></div></li>';
       }).join('') + '</ul>'
-    : '<div class="empty"><b>No chase items yet.</b><br>Find an item in Sealed or Cards and tap “Add to Chase” ' +
+    : '<div class="empty"><b>No chase items in ' + esc(activeName()) + ' yet.</b><br>Find an item in Sealed or Cards and tap “Add to ' + esc(activeName()) + ' chase” ' +
       'with a target price — this list shows how far market is from your number.</div>') +
     libraryToolbar();
   $('#chase-sort').value = libSort.chase;
@@ -1453,9 +1740,9 @@ function libraryToolbar(){
     '<p class="note">Export/import uses the same format as the FairBid Android app, so a library can move between them.</p>';
 }
 function renderPending(){
-  const n = (library.pending || []).length;
+  const n = pendingItems().length;
   $('#pending-subtab').textContent = n ? 'Pending (' + n + ')' : 'Pending';
-  const items = (library.pending || []).slice()
+  const items = pendingItems().slice()
     .sort((a,b) => (b.wonAtMs||b.addedAtMs||0) - (a.wonAtMs||a.addedAtMs||0));
   const totalPaid = items.reduce((s,e) => s + (e.amountPaid || 0), 0);
   $('#pending-body').innerHTML =
@@ -1478,6 +1765,13 @@ function renderPending(){
             (msrp == null ? '' : ' · MSRP ' + usd(msrp)) +
             ' · Won ' + won.toLocaleDateString() + '</div>' +
             '<div class="rowbtns">' +
+            /* v1.6.1 (Paul): pick which collection the pending win
+               lands in — picker defaults to the active collection. */
+            '<select data-pending-target="' + esc(e.entryId) + '" aria-label="Add to which collection">' +
+            library.collections.map(c =>
+              '<option value="' + esc(c.id) + '"' +
+              (c.id === library.activeCollectionId ? ' selected' : '') + '>' +
+              esc(c.name) + '</option>').join('') + '</select>' +
             '<button class="btn small" data-pending-add="' + esc(e.entryId) + '">Add to collection</button>' +
             '<button class="btn secondary small" data-pending-edit="' + esc(e.entryId) + '">Edit amount</button>' +
             '<button class="btn danger small" data-pending-dismiss="' + esc(e.entryId) + '">Dismiss</button>' +
@@ -1489,7 +1783,78 @@ function renderPending(){
         'the item and winning bid land here (via export/import) for you to confirm into your collection.</div>') +
     libraryToolbar();
 }
-function renderLibrary(){ renderCollection(); renderChase(); renderPending(); }
+
+/* ---------- named-collection switcher (v1.6.0) ----------
+   v1.6.1 (Paul): "+ New collection" is an obvious filled button
+   beside the switcher on both tabs, not a terse "New". The select
+   flexes/truncates first on narrow screens. */
+function switcherHtml(){
+  const opts = library.collections.map(c =>
+    '<option value="' + esc(c.id) + '"' +
+    (c.id === library.activeCollectionId ? ' selected' : '') + '>' +
+    esc(c.name) + '</option>').join('');
+  return '<label class="toggle">Collection</label>' +
+    '<select data-collection-switch aria-label="Active collection">' + opts + '</select>' +
+    '<button type="button" class="btn small" data-collection-new="1">+ New collection</button>' +
+    '<button type="button" class="btn secondary small" data-collection-rename="1">Rename</button>' +
+    '<button type="button" class="btn danger small" data-collection-delete="1">Delete</button>';
+}
+function renderSwitchers(){
+  for (const id of ['#collection-switcher', '#chase-switcher']){
+    const el = $(id);
+    if (el) el.innerHTML = switcherHtml();
+  }
+}
+function createCollection(){
+  const name = prompt('Name the new collection (e.g. a kid, or a themed binder):', '');
+  if (!name || !name.trim()) return;
+  const now = Date.now();
+  const c = {id:'col-' + now + '-' + Math.random().toString(36).slice(2,10),
+    name:name.trim().slice(0,40), createdAtMs:now, updatedAtMs:now};
+  library.collections.push(c);
+  library.activeCollectionId = c.id;
+  saveLibrary(); renderAll(); scheduleSync();
+  toast('Collection "' + c.name + '" created');
+}
+function renameCollection(){
+  const c = activeCollection();
+  const name = prompt('Rename collection:', c.name);
+  if (!name || !name.trim() || name.trim() === c.name) return;
+  c.name = name.trim().slice(0,40);
+  c.updatedAtMs = Date.now();
+  saveLibrary(); renderAll(); scheduleSync();
+}
+function deleteCollection(){
+  const c = activeCollection();
+  const owned = library.collection.filter(e => e.collectionId === c.id).length;
+  const chased = library.chase.filter(e => e.collectionId === c.id).length;
+  const pending = (library.pending || []).filter(e => e.collectionId === c.id).length;
+  if (!confirm('Delete "' + c.name + '"?\n\nThis deletes the "' + c.name +
+      '" collection and everything in it: ' + owned + ' collection entr' +
+      (owned === 1 ? 'y' : 'ies') + ', ' + chased + ' chase item' +
+      (chased === 1 ? '' : 's') + ' and ' + pending + ' pending win' +
+      (pending === 1 ? '' : 's') +
+      '. Other collections are not affected. This cannot be undone.')) return;
+  for (const list of ['collection','chase'])
+    for (const e of library[list].filter(x => x.collectionId === c.id))
+      queueDelete(e, list);
+  library.collection = library.collection.filter(x => x.collectionId !== c.id);
+  library.chase = library.chase.filter(x => x.collectionId !== c.id);
+  library.pending = (library.pending || []).filter(x => x.collectionId !== c.id);
+  library.collections = library.collections.filter(x => x.id !== c.id);
+  library.deletedCollections = library.deletedCollections.filter(x => x.id !== c.id);
+  library.deletedCollections.push({id:c.id, updatedAtMs:Date.now()});
+  if (!library.collections.length){
+    const now = Date.now();
+    library.collections.push({id:'col-' + now + '-' +
+      Math.random().toString(36).slice(2,10), name:'My Collection',
+      createdAtMs:now, updatedAtMs:now});
+  }
+  library.activeCollectionId = library.collections[0].id;
+  saveLibrary(); renderAll(); scheduleSync();
+  toast('Collection "' + c.name + '" deleted');
+}
+function renderLibrary(){ renderSwitchers(); renderCollection(); renderChase(); renderPending(); }
 function renderAll(){ renderSealed(); renderCards(); renderLibrary(); }
 
 function editCollection(entryId){
@@ -1570,11 +1935,11 @@ function gotIt(entryId){
   queueDelete(e, 'chase');
   saveLibrary();
   addForm(kind, e.productId, e.variant || '', 'collection',
-    {quantity:1, pricePaidEach: Math.round(marketOf(e)*100)/100, condition:e.condition, grade:e.grade});
+    {quantity:1, pricePaidEach: Math.round(marketOf(e)*100)/100, condition:e.condition, grade:e.grade, collectionId:e.collectionId});
   toast('Moved off chase — confirm what you paid');
 }
 function exportLibrary(){
-  const text = JSON.stringify({schemaVersion:2, collection:library.collection, chase:library.chase, pending:library.pending || []}, null, 1);
+  const text = JSON.stringify(normalizeLibrary(library), null, 1);
   openSheet('<button class="close" onclick="closeSheet()">✕</button><h2>Export library</h2>' +
     '<p class="note">Same format as the FairBid Android app. Download the file or copy the text.</p>' +
     '<form><div class="field"><textarea id="export-text" readonly>' + esc(text) + '</textarea></div></form>' +
@@ -1594,7 +1959,7 @@ function exportLibrary(){
 function importLibrary(){
   openSheet('<button class="close" onclick="closeSheet()">✕</button><h2>Import library</h2>' +
     '<p class="note">Paste a FairBid library export (Android app or web). This <b>replaces</b> the ' +
-    'collection and chase list stored in this browser.</p>' +
+    'collections, chase lists and pending wins stored in this browser.</p>' +
     '<form id="import-form"><div class="field"><textarea id="import-text" placeholder="Paste JSON here"></textarea></div>' +
     '<div class="field"><label>…or choose a file</label><input id="import-file" type="file" accept=".json,application/json"></div>' +
     '<p class="err" id="import-err"></p>' +
@@ -1614,8 +1979,13 @@ function importLibrary(){
       for (const list of ['collection','chase'])
         for (const old of library[list])
           if (!importedIds.has(old.entryId)) queueDelete(old, list);
-      library = {schemaVersion:2, collection:d.collection, chase:d.chase,
-                 pending:Array.isArray(d.pending) ? d.pending : []};
+      const imported = normalizeLibrary(d);
+      const importedCollections = new Set(imported.collections.map(c => c.id));
+      for (const old of library.collections)
+        if (!importedCollections.has(old.id) &&
+            !imported.deletedCollections.some(x => x.id === old.id))
+          imported.deletedCollections.push({id:old.id, updatedAtMs:Date.now()});
+      library = imported;
       ensureEntryMeta();
       for (const list of ['collection','chase'])
         for (const e2 of library[list]) touchEntry(e2, list);
@@ -1640,13 +2010,46 @@ $('#sealed-q').addEventListener('input', debounced(renderSealed));
 $('#cards-q').addEventListener('input', debounced(renderCards));
 ['cards-set','cards-rarity','cards-sort'].forEach(id =>
   $('#' + id).addEventListener('change', renderCards));
+document.addEventListener('change', e => {
+  const bt = e.target.closest('[data-bulk-target]');
+  if (bt){ bulk[bt.dataset.bulkTarget].target = bt.value;
+    renderBulkBar(bt.dataset.bulkTarget); return; }
+  const sel = e.target.closest('[data-collection-switch]');
+  if (sel){
+    library.activeCollectionId = sel.value;
+    saveLibrary(); renderAll();
+  }
+});
+$('#sealed-bulk-toggle').addEventListener('click', () => bulkToggle('sealed'));
+$('#cards-bulk-toggle').addEventListener('click', () => bulkToggle('cards'));
 document.addEventListener('click', e => {
+  const bc = e.target.closest('[data-bulk-clear]');
+  if (bc){ const w = bc.dataset.bulkClear; bulk[w].selected.clear();
+    if (w === 'sealed') renderSealed(); else renderCards(); return; }
+  const ba = e.target.closest('[data-bulk-add]');
+  if (ba){ bulkAdd(ba.dataset.bulkAdd); return; }
   const liS = e.target.closest('[data-sealed]');
-  if (liS){ const p = sealedById.get(Number(liS.dataset.sealed)); if (p) sealedDetail(p); return; }
+  if (liS){ const p = sealedById.get(Number(liS.dataset.sealed));
+    if (p && bulk.sealed.on){
+      if (bulk.sealed.selected.has(p.id)) bulk.sealed.selected.delete(p.id);
+      else { const it = itemFor('sealed', p.id, ''); if (it) bulk.sealed.selected.set(p.id, it); }
+      renderSealed();
+    } else if (p) sealedDetail(p);
+    return; }
   const liC = e.target.closest('[data-card]');
-  if (liC){ const r = cardByKey.get(liC.dataset.card); if (r) cardDetail(r); return; }
+  if (liC){ const r = cardByKey.get(liC.dataset.card);
+    if (r && bulk.cards.on && liC.closest('#cards-list')){
+      const key = liC.dataset.card;
+      if (bulk.cards.selected.has(key)) bulk.cards.selected.delete(key);
+      else { const it = itemFor(r.kind, r.id, r.variant); if (it) bulk.cards.selected.set(key, it); }
+      renderCards();
+    } else if (r) cardDetail(r);
+    return; }
   const cv = e.target.closest('[data-collview]');
   if (cv){ setCollView(cv.dataset.collview); return; }
+  if (e.target.closest('[data-collection-new]')){ createCollection(); return; }
+  if (e.target.closest('[data-collection-rename]')){ renameCollection(); return; }
+  if (e.target.closest('[data-collection-delete]')){ deleteCollection(); return; }
   const lf = e.target.closest('[data-libfilter]');
   if (lf){ const [which, f] = lf.dataset.libfilter.split(':'); libFilter[which] = f; renderLibrary(); return; }
   const btn = e.target.closest('button'); if (!btn) return;
@@ -1684,9 +2087,17 @@ document.addEventListener('click', e => {
   else if (d.pendingAdd){
     const e2 = (library.pending||[]).find(x => x.entryId === d.pendingAdd);
     if (e2){
+      /* v1.6.1: chosen collection from the row picker (default
+         active). Matching chase in the TARGET collection completes;
+         chase in other collections is untouched. */
+      const sel = document.querySelector(
+        'select[data-pending-target="' + CSS.escape(e2.entryId) + '"]');
+      const target = (sel && library.collections.some(c => c.id === sel.value))
+        ? sel.value : library.activeCollectionId;
       library.pending = library.pending.filter(x => x !== e2);
       const now = Date.now();
       const entry = {entryId:'pending-' + e2.entryId + '-' + now,
+        collectionId: target,
         productId:e2.productId || 0,
         kind:(e2.kind === 'unmatched' || !e2.productId) ? 'sealed' : (e2.kind || 'sealed'),
         variant:e2.variant || '', number:e2.number || '', rarity:e2.rarity || '',
@@ -1698,7 +2109,15 @@ document.addEventListener('click', e => {
         addedAtMs:now, updatedAtMs:now};
       library.collection.push(entry);
       touchEntry(entry, 'collection');
-      saveLibrary(); renderAll(); toast('Added to collection');
+      const completed = library.chase.filter(x =>
+        x.collectionId === target && libKey(x) === libKey(entry));
+      if (completed.length){
+        library.chase = library.chase.filter(x => !completed.includes(x));
+        for (const x of completed) queueDelete(x, 'chase');
+      }
+      saveLibrary(); renderAll();
+      toast('Added to ' + collectionName(entry.collectionId) +
+        (completed.length ? ' · chase completed there' : ''));
     }
   } else if (d.pendingEdit){
     const e2 = (library.pending||[]).find(x => x.entryId === d.pendingEdit);
