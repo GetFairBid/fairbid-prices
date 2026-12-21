@@ -375,6 +375,7 @@ let cardRows = [];          // {id,name,set,abbr,number,rarity,variant,market}
 let cardByKey = new Map();  // 'card:<id>:<variant>' -> row
 let cardIndex = null;       // {tokens:[sorted], postings:Map, byNumber:Map}
 let jpMap = null;           // '<enId>|<enVariant>' -> [jpId, jpCents, jpSet, jpNumber]
+const DEFAULT_COLLECTION_ID = 'default';
 let library = loadLibrary();
 /* Bulk-add by search (v1.6.2): selection Maps persist across
    query/filter changes; target defaults to active collection.
@@ -448,7 +449,6 @@ function bulkAdd(which){
    collection items, chase list and pending wins (one per kid /
    themed binder). Pre-v3 data migrates into "My Collection".
    Free for everyone. Mirrors lib/models/library_item.dart. */
-const DEFAULT_COLLECTION_ID = 'default';
 function normalizeLibrary(d){
   const lib = {schemaVersion:3,
     collections: Array.isArray(d && d.collections) ? d.collections.filter(c => c && c.id) : [],
