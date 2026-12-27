@@ -1,0 +1,711 @@
+<!doctype html>
+<!-- FairBid Companion v0.1.0 single-file build Dec 27, 2026. Source: sealed-app/web-companion/ (index.html+app.js+match.js inlined). Upload to GetFairBid/fairbid-prices repo root -> https://getfairbid.app/companion.html -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FairBid Companion — stream price panel</title>
+<style>
+  *{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{margin:0;background:#072e1e;color:#F6F1E7;min-height:100vh}
+  header{display:flex;align-items:center;gap:10px;padding:12px 16px;background:rgba(0,0,0,.28);flex-wrap:wrap}
+  header b{font-size:20px}
+  .pill{font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;background:#34D399;color:#06351f}
+  .pill.warn{background:#fbbf24;color:#451a03}
+  .sp{flex:1}
+  main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,.8fr);gap:14px;padding:14px;max-width:1500px;margin:0 auto}
+  @media(max-width:860px){main{grid-template-columns:1fr}}
+  .card{background:#0B5D3B;border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:14px;box-shadow:0 10px 34px rgba(0,0,0,.35)}
+  .stage{position:relative;background:#04150e;border-radius:12px;overflow:hidden;min-height:320px;display:flex;align-items:center;justify-content:center}
+  video{width:100%;max-height:72vh;display:block;background:#000}
+  #empty{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;text-align:center;padding:24px;color:#cfe9da}
+  #cropbox{position:absolute;border:3px solid #34D399;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.35);display:none;pointer-events:none}
+  #cropbox span{position:absolute;top:-24px;left:-3px;background:#34D399;color:#06351f;font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px 6px 0 0}
+  .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  button,.btn{background:#34D399;color:#06351f;border:0;border-radius:10px;padding:10px 14px;font-weight:800;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block}
+  button.off{background:rgba(255,255,255,.16);color:#F6F1E7}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input[type=text],input[type=url]{width:100%;border:0;border-radius:10px;padding:10px 12px;font-size:14px;background:#F6F1E7;color:#123}
+  .hint{font-size:12px;opacity:.85;line-height:1.45}
+  .sliders{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;margin-top:10px;font-size:12px}
+  input[type=range]{width:100%}
+  .prev{font-size:12px;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:16px}
+  .name{font-size:24px;font-weight:900;line-height:1.12;margin-top:2px}
+  .sub{font-size:13px;opacity:.88;margin-top:3px}
+  .market{font-size:46px;font-weight:900;color:#fff;line-height:1.05;margin:10px 0 2px}
+  .market small{font-size:12px;font-weight:800;letter-spacing:1px;color:#34D399;vertical-align:10px}
+  .cells{display:flex;gap:8px;margin-top:8px}
+  .cell{flex:1;background:rgba(0,0,0,.25);border-radius:10px;padding:8px;text-align:center}
+  .cell .k{font-size:11px;font-weight:800;letter-spacing:1px;opacity:.82}
+  .cell .v{font-size:20px;font-weight:900}
+  .arrows{display:none;align-items:center;justify-content:center;gap:14px;margin-top:10px}
+  .arrows button{background:#F6F1E7;color:#0B5D3B;width:60px;height:42px;font-size:26px;padding:0}
+  .arrows span{font-size:13px;font-weight:800}
+  .status{font-size:12px;opacity:.92;margin-top:10px;min-height:18px;line-height:1.45}
+  .results{margin-top:6px;display:none}
+  .results div{padding:8px;border-radius:8px;cursor:pointer;font-size:13px;background:rgba(0,0,0,.24);margin-top:5px}
+  .results div:hover{background:rgba(0,0,0,.4)}
+  .results b{float:right}
+  .foot{font-size:11px;opacity:.75;margin-top:12px;line-height:1.5}
+  .foot a{color:#34D399}
+  .drop{outline:3px dashed #34D399;outline-offset:-8px}
+</style>
+</head>
+<body>
+<header>
+  <b>FairBid Companion</b>
+  <span class="pill" id="srcpill">READY</span>
+  <span class="pill warn" id="quotapill">Visual 0/150 today</span>
+  <div class="sp"></div>
+  <span class="hint">Know the price before you bid. MSRP and market values.</span>
+</header>
+<main>
+  <section class="card">
+    <div class="stage" id="stage">
+      <video id="video" autoplay muted playsinline></video>
+      <div id="empty">
+        <div style="font-size:20px;font-weight:900">Share the stream tab</div>
+        <div>Click <b>Start capture</b>, pick the TikTok / Whatnot live tab (or window), then keep both tabs visible side by side. No extension needed.</div>
+        <div class="hint">You can also paste or drop a screenshot anywhere on this page.</div>
+      </div>
+      <div id="cropbox"><span>SCAN AREA</span></div>
+    </div>
+    <div class="row">
+      <button id="startbtn">Start capture</button>
+      <button id="stopbtn" class="off" disabled>Stop</button>
+      <button id="scanbtn">Scan now</button>
+      <button id="autobtn">Auto: ON</button>
+      <label class="btn off" for="fileinput" style="background:rgba(255,255,255,.16);color:#F6F1E7">Scan a screenshot</label>
+      <input id="fileinput" type="file" accept="image/*" hidden>
+    </div>
+    <div class="row">
+      <input type="url" id="streamurl" placeholder="Paste a TikTok / Whatnot live URL to open it in a new tab">
+    </div>
+    <div class="row">
+      <button id="openbtn" class="off">Open stream in new tab</button>
+      <button class="off" data-preset="center">Crop: center card</button>
+      <button class="off" data-preset="portrait">Crop: portrait stream</button>
+      <button class="off" data-preset="full">Crop: full frame</button>
+    </div>
+    <div class="sliders">
+      <label for="cx">Left</label><input id="cx" type="range" min="0" max="80" value="18"><span id="cxv">18%</span>
+      <label for="cy">Top</label><input id="cy" type="range" min="0" max="80" value="3"><span id="cyv">3%</span>
+      <label for="cw">Width</label><input id="cw" type="range" min="15" max="100" value="64"><span id="cwv">64%</span>
+      <label for="ch">Height</label><input id="ch" type="range" min="15" max="100" value="94"><span id="chv">94%</span>
+    </div>
+    <p class="hint">Auto-scan checks every 2.5s but only spends a visual scan when the picture inside the green box actually changes, at most once every 8s, capped at 150/day — same guards as the app. Tighten the box around the card for best reads; keep chat/bid overlays out where you can.</p>
+  </section>
+
+  <section class="card" aria-live="polite">
+    <div class="prev" id="prev"></div>
+    <div class="name" id="name">Watching for a card…</div>
+    <div class="sub" id="sub">Start capture, or search below.</div>
+    <div class="market" id="market"><small>MARKET&nbsp;</small>—</div>
+    <div class="cells">
+      <div class="cell"><div class="k">PSA 9</div><div class="v" id="psa9">—</div></div>
+      <div class="cell"><div class="k">PSA 10</div><div class="v" id="psa10">—</div></div>
+    </div>
+    <div class="arrows" id="arrows">
+      <button id="prevbtn" aria-label="Previous printing">‹</button>
+      <span id="arrowlabel"></span>
+      <button id="nextbtn" aria-label="Next printing">›</button>
+    </div>
+    <div class="row">
+      <input type="text" id="search" placeholder="Search name + number, e.g. Braixen TG01/TG30">
+    </div>
+    <div class="results" id="results"></div>
+    <div class="status" id="status">Loading catalog…</div>
+    <div class="foot">Visual results are labeled “Possible (visual)” — cycle the arrows until name, set, number, and picture match the held card exactly.<br>
+    Graded: <a href="https://pokeinvest.io" target="_blank" rel="noopener">Prices by PokeInvest</a>
+    · <a href="https://getfairbid.app" target="_blank" rel="noopener">getfairbid.app</a></div>
+  </section>
+</main>
+<script type="module">
+// FairBid extension — catalog decode + matching (shared: background SW + node tests).
+// Catalog format = same cards.json.gz the web app uses:
+//   {price_date, sets:[[id,name,abbr,date]...], rarities:[...], variants:[...],
+//    cards:[[id,name,setIdx,number,rarityIdx,variantIdx,marketCents,...]...]}
+
+const norm = (s) =>
+  String(s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9/ ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+// "TG01/TG30" -> "tg1/tg30", "012/124" -> "12/124", "14/53" -> "14/53"
+function normNumber(s) {
+  return String(s || "")
+    .toUpperCase()
+    .replace(/\s+/g, "")
+    .split("/")
+    .map((part) => {
+      const m = /^([A-Z]*)0*(\d+)([A-Z]*)$/.exec(part);
+      return m ? (m[1] + m[2] + m[3]).toLowerCase() : part.toLowerCase();
+    })
+    .join("/");
+}
+
+// Base species-ish name: drop parenthetical + trailing " - 12/124 (...)" junk
+// that some catalog rows carry, keep ex/GX/V/VMAX etc (they distinguish printings).
+function baseName(name) {
+  let n = String(name || "");
+  n = n.replace(/\s+-\s+[\w/]+\s*\(.*\)\s*$/, "");
+  n = n.replace(/\s*\([^)]*\)\s*$/, "");
+  return norm(n);
+}
+
+function decodeCatalog(data, lang = "EN") {
+  const rows = data.cards.map((r) => ({
+    id: r[0],
+    name: r[1],
+    set: data.sets[r[2]] ? data.sets[r[2]][1] : "",
+    abbr: data.sets[r[2]] ? data.sets[r[2]][2] : "",
+    number: r[3] || "",
+    rarity: data.rarities[r[4]] || "",
+    variant: data.variants[r[5]] || "",
+    market: r[6] == null ? null : r[6] / 100,
+    lang,
+  }));
+  return { priceDate: data.price_date || "", rows };
+}
+
+class CatalogIndex {
+  constructor(rows) {
+    this.rows = rows;
+    this.byBase = new Map(); // baseName -> rows[]
+    this.byNumber = new Map(); // normNumber -> rows[]
+    for (const r of rows) {
+      const b = baseName(r.name);
+      if (!this.byBase.has(b)) this.byBase.set(b, []);
+      this.byBase.get(b).push(r);
+      if (r.number) {
+        const n = normNumber(r.number);
+        if (!this.byNumber.has(n)) this.byNumber.set(n, []);
+        this.byNumber.get(n).push(r);
+      }
+    }
+  }
+
+  // All printings sharing the detection's base name, best first:
+  // exact number match, then set-name overlap, then market desc.
+  candidatesFor({ name, number, set }) {
+    const pool = this.byBase.get(baseName(name)) || [];
+    const wantNum = number ? normNumber(number) : "";
+    const wantSet = norm(set);
+    const scored = pool.map((r) => {
+      let score = 0;
+      if (wantNum && normNumber(r.number) === wantNum) score += 100;
+      else if (wantNum && normNumber(r.number).split("/")[0] === wantNum.split("/")[0]) score += 40;
+      if (wantSet && (norm(r.set).includes(wantSet) || wantSet.includes(norm(r.set)))) score += 25;
+      if (wantSet && r.abbr && wantSet === norm(r.abbr)) score += 25;
+      return { row: r, score };
+    });
+    scored.sort((a, b) => b.score - a.score || (b.row.market || 0) - (a.row.market || 0));
+    return scored;
+  }
+
+  // Free-text search (manual box + DOM title text). Requires every query
+  // token to appear in name/set/number; number token boosts hard.
+  search(query, limit = 8) {
+    const q = norm(query);
+    if (!q) return [];
+    const tokens = q.split(" ").filter(Boolean);
+    const numTok = tokens.find((t) => /\d/.test(t) && t.includes("/")) || null;
+    const out = [];
+    for (const r of this.rows) {
+      const hay = norm(r.name + " " + r.set + " " + r.abbr + " " + r.number);
+      if (!tokens.every((t) => hay.includes(t))) continue;
+      let score = 0;
+      if (numTok && normNumber(r.number) === normNumber(numTok)) score += 100;
+      if (baseName(r.name) === q) score += 50;
+      if (norm(r.name).startsWith(tokens[0])) score += 5;
+      out.push({ row: r, score });
+      if (out.length > 4000) break;
+    }
+    out.sort((a, b) => b.score - a.score || (b.row.market || 0) - (a.row.market || 0));
+    return out.slice(0, limit).map((x) => x.row);
+  }
+}
+
+// PSA honesty (same rules as overlay v1.7.22): suppress thin cells,
+// tilde stale/thin. entry: {price, sales, basis, newest}
+function slabCell(entry, rawMarket) {
+  if (!entry || entry.price == null || entry.price <= 0) return "—";
+  if (rawMarket != null && entry.price < rawMarket) return "—";
+  if (entry.basis && String(entry.basis).toLowerCase() === "last") return "—";
+  if (entry.sales != null && entry.sales < 3) return "—";
+  const t = entry.newest ? Date.parse(entry.newest) : NaN;
+  const stale = !isNaN(t) && Date.now() - t > 90 * 24 * 3600 * 1000;
+  const thin = entry.sales != null && entry.sales < 10;
+  const usd = "$" + entry.price.toLocaleString("en-US", {
+    minimumFractionDigits: 2, maximumFractionDigits: 2,
+  });
+  return (thin || stale ? "~" : "") + usd;
+}
+
+function slabEntries(payload) {
+  let root = payload;
+  for (let i = 0; i < 2; i++) {
+    if (root && typeof root === "object" && root.data && typeof root.data === "object") root = root.data;
+    else break;
+  }
+  const rows = root && Array.isArray(root.graded) ? root.graded : [];
+  const num = (v) => {
+    const n = typeof v === "number" ? v : parseFloat(String(v == null ? "" : v).replace(/[$,]/g, ""));
+    return isNaN(n) ? null : n;
+  };
+  const pick = (o, keys) => { for (const k of keys) if (o[k] != null) return o[k]; return null; };
+  const out = [];
+  for (const r of rows) {
+    if (!r || typeof r !== "object") continue;
+    const grader = String(pick(r, ["grader", "company", "grading_company"]) || "").trim().toUpperCase();
+    const gm = /(\d+(?:\.\d+)?)\s*$/.exec(String(pick(r, ["grade", "grade_value"]) ?? "").trim());
+    const price = num(pick(r, ["median_usd", "median", "price_usd", "price", "value_usd", "value"]));
+    if (!grader || !gm || price == null || price <= 0) continue;
+    const g = parseFloat(gm[1]);
+    out.push({
+      grader,
+      grade: Number.isInteger(g) ? String(g) : String(g),
+      price,
+      sales: num(pick(r, ["sales", "sale_count", "count"])),
+      basis: pick(r, ["basis"]),
+      newest: pick(r, ["newest_sale", "newest_sale_date", "last_sale_date", "latest_sale", "newest"]),
+    });
+  }
+  return out;
+}
+
+// FairBid web companion — stream price panel that runs in any desktop
+// browser tab beside TikTok/Whatnot live. No extension install: the user
+// shares the stream tab via getDisplayMedia, this page crops the card area,
+// frame-hash gates scans, and identification goes through the same
+// CardSight visual-id Supabase proxy + daily catalog as app/web/extension.
+// Keys never ship here — public publishable key only.
+
+const SUPABASE_URL = "https://lhexhgiaykdhxeusjikv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_0Tza-cUH_tF0fJxTN-6LFA_g8r-N98R"; // public by design
+const DATA_BASES = [
+  "https://getfairbid.app/",
+  "https://raw.githubusercontent.com/GetFairBid/fairbid-prices/main/",
+];
+const MIN_CALL_GAP_MS = 8000; // mirror app/extension guards
+const DAILY_CAP = 150;
+const CHECK_MS = 2500;
+
+const $ = (id) => document.getElementById(id);
+const usd = (v) => v == null ? "—" :
+  "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const todayIso = () => {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") +
+    "-" + String(d.getDate()).padStart(2, "0");
+};
+
+// ---------- quota (localStorage, per origin) ----------
+function quotaState() {
+  try {
+    const q = JSON.parse(localStorage.getItem("fb_companion_quota") || "null");
+    if (q && q.day === todayIso()) return q;
+  } catch (e) { /* fall through */ }
+  return { day: todayIso(), count: 0 };
+}
+function quotaBump() {
+  const q = quotaState();
+  q.count += 1;
+  try { localStorage.setItem("fb_companion_quota", JSON.stringify(q)); } catch (e) {}
+  syncQuota();
+  return q;
+}
+function syncQuota() {
+  $("quotapill").textContent = "Visual " + quotaState().count + "/" + DAILY_CAP + " today";
+}
+
+// ---------- catalog ----------
+let index = null;
+let priceDate = "";
+async function fetchCatalogFile(file) {
+  let last;
+  for (const b of DATA_BASES) {
+    try {
+      const r = await fetch(b + file + "?t=" + Date.now(), { cache: "no-cache" });
+      if (!r.ok) { last = new Error("HTTP " + r.status); continue; }
+      const stream = r.body.pipeThrough(new DecompressionStream("gzip"));
+      return JSON.parse(await new Response(stream).text());
+    } catch (e) { last = e; }
+  }
+  throw last || new Error("catalog fetch failed");
+}
+async function ensureCatalog() {
+  if (index) return index;
+  const data = await fetchCatalogFile("cards.json.gz");
+  const dec = decodeCatalog(data, "EN");
+  index = new CatalogIndex(dec.rows);
+  priceDate = dec.priceDate;
+  return index;
+}
+
+// ---------- panel state ----------
+let candidates = [];
+let candIdx = 0;
+let current = null;
+let previous = null;
+let auto = true;
+let scanning = false;
+let lastCallAt = 0;
+let lastHash = null;
+let stream = null;
+
+function setStatus(t) { $("status").textContent = t; }
+function setPill(t, warn) {
+  const p = $("srcpill");
+  p.textContent = t;
+  p.className = "pill" + (warn ? " warn" : "");
+}
+const quotaText = () => "Visual " + quotaState().count + "/" + DAILY_CAP + " today.";
+
+const slabCache = new Map();
+async function slabFor(productId, rawMarket) {
+  const hit = slabCache.get(productId);
+  let entries;
+  if (hit && Date.now() - hit.t < 7 * 24 * 3600 * 1000) {
+    entries = hit.entries;
+  } else {
+    try {
+      const r = await fetch(
+        SUPABASE_URL + "/functions/v1/slab-price?product_id=" + productId,
+        { headers: { apikey: SUPABASE_KEY, Accept: "application/json" } });
+      if (!r.ok) throw new Error("slab HTTP " + r.status);
+      entries = slabEntries(await r.json());
+      slabCache.set(productId, { t: Date.now(), entries });
+    } catch (e) {
+      return { psa9: "—", psa10: "—" };
+    }
+  }
+  const find = (grade) => entries.find((e) => e.grader === "PSA" && e.grade === grade);
+  return { psa9: slabCell(find("9"), rawMarket), psa10: slabCell(find("10"), rawMarket) };
+}
+
+async function showRow(row, sourceLabel) {
+  if (current && row && current.id !== row.id) previous = current;
+  current = row;
+  $("prev").textContent = previous
+    ? "Previous: " + previous.name + " " + (previous.number || "") + " · " + usd(previous.market)
+    : "";
+  $("name").textContent = row.name;
+  $("sub").textContent = [row.set, row.number, row.variant, row.rarity]
+    .filter(Boolean).join(" · ");
+  $("market").innerHTML = "<small>MARKET&nbsp;</small>" + usd(row.market);
+  $("psa9").textContent = "…";
+  $("psa10").textContent = "…";
+  if (sourceLabel) setPill(sourceLabel, sourceLabel.includes("Possible"));
+  const slab = await slabFor(row.id, row.market);
+  if (current && current.id === row.id) {
+    $("psa9").textContent = slab.psa9 || "—";
+    $("psa10").textContent = slab.psa10 || "—";
+  }
+  updateArrows();
+}
+function updateArrows() {
+  const show = candidates.length > 1;
+  $("arrows").style.display = show ? "flex" : "none";
+  if (show) $("arrowlabel").textContent =
+    (candIdx + 1) + " of " + candidates.length + " printings";
+}
+$("prevbtn").onclick = () => {
+  if (!candidates.length) return;
+  candIdx = (candIdx - 1 + candidates.length) % candidates.length;
+  showRow(candidates[candIdx]);
+};
+$("nextbtn").onclick = () => {
+  if (!candidates.length) return;
+  candIdx = (candIdx + 1) % candidates.length;
+  showRow(candidates[candIdx]);
+};
+
+// ---------- crop ----------
+const crop = { x: 0.18, y: 0.03, w: 0.64, h: 0.94 };
+function syncCropUI() {
+  for (const k of ["x", "y", "w", "h"]) {
+    $("c" + k).value = Math.round(crop[k] * 100);
+    $("c" + k + "v").textContent = Math.round(crop[k] * 100) + "%";
+  }
+  drawCropBox();
+}
+function drawCropBox() {
+  const v = $("video");
+  const box = $("cropbox");
+  if (!stream || !v.videoWidth) { box.style.display = "none"; return; }
+  // video element letterboxes with object-fit default (fill box, keep aspect
+  // via max-height); compute the rendered content rect.
+  const stage = $("stage").getBoundingClientRect();
+  const vr = v.getBoundingClientRect();
+  const scale = Math.min(vr.width / v.videoWidth, vr.height / v.videoHeight);
+  const cw = v.videoWidth * scale, ch = v.videoHeight * scale;
+  const ox = vr.left - stage.left + (vr.width - cw) / 2;
+  const oy = vr.top - stage.top + (vr.height - ch) / 2;
+  box.style.display = "block";
+  box.style.left = (ox + crop.x * cw) + "px";
+  box.style.top = (oy + crop.y * ch) + "px";
+  box.style.width = (crop.w * cw) + "px";
+  box.style.height = (crop.h * ch) + "px";
+}
+for (const k of ["x", "y", "w", "h"]) {
+  $("c" + k).addEventListener("input", (e) => {
+    crop[k] = Number(e.target.value) / 100;
+    if (crop.x + crop.w > 1) crop.w = 1 - crop.x;
+    if (crop.y + crop.h > 1) crop.h = 1 - crop.y;
+    lastHash = null; // new area = new frame
+    syncCropUI();
+  });
+}
+const PRESETS = {
+  center: { x: 0.18, y: 0.03, w: 0.64, h: 0.94 },
+  portrait: { x: 0.30, y: 0.02, w: 0.40, h: 0.96 },
+  full: { x: 0, y: 0, w: 1, h: 1 },
+};
+document.querySelectorAll("[data-preset]").forEach((b) => {
+  b.onclick = () => { Object.assign(crop, PRESETS[b.dataset.preset]); lastHash = null; syncCropUI(); };
+});
+window.addEventListener("resize", drawCropBox);
+
+// ---------- frame grab + hash ----------
+function grabCanvas(source, sw, sh) {
+  const sx = Math.round(crop.x * sw), sy = Math.round(crop.y * sh);
+  const cw0 = Math.max(40, Math.round(crop.w * sw));
+  const ch0 = Math.max(40, Math.round(crop.h * sh));
+  const scale = Math.min(1, 960 / cw0);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(cw0 * scale);
+  canvas.height = Math.round(ch0 * scale);
+  canvas.getContext("2d").drawImage(source, sx, sy, cw0, ch0, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+function frameHash(canvas) {
+  const hc = document.createElement("canvas");
+  hc.width = 16; hc.height = 16;
+  const ctx = hc.getContext("2d");
+  ctx.drawImage(canvas, 0, 0, 16, 16);
+  const px = ctx.getImageData(0, 0, 16, 16).data;
+  const hash = [];
+  for (let i = 0; i < px.length; i += 4) hash.push((px[i] + px[i + 1] + px[i + 2]) / 3);
+  return hash;
+}
+function hashDiff(a, b) {
+  if (!a || !b || a.length !== b.length) return 999;
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+  return sum / a.length;
+}
+
+// ---------- scan ----------
+async function visualId(jpegBlob) {
+  const r = await fetch(SUPABASE_URL + "/functions/v1/visual-id", {
+    method: "POST",
+    headers: { apikey: SUPABASE_KEY, "content-type": "image/jpeg" },
+    body: jpegBlob,
+  });
+  if (!r.ok) throw new Error("visual-id HTTP " + r.status);
+  return r.json();
+}
+
+async function scanCanvas(canvas, force) {
+  if (scanning) return;
+  const now = Date.now();
+  if (quotaState().count >= DAILY_CAP) {
+    setPill("CAP HIT", true);
+    setStatus("Daily visual cap reached (" + DAILY_CAP + "). Search still works.");
+    auto = false; syncAuto();
+    return;
+  }
+  if (!force && now - lastCallAt < MIN_CALL_GAP_MS) return;
+  if (force && now - lastCallAt < MIN_CALL_GAP_MS) {
+    setStatus("Easy — next scan in " +
+      Math.ceil((MIN_CALL_GAP_MS - (now - lastCallAt)) / 1000) + "s (quota guard).");
+    return;
+  }
+  const hash = frameHash(canvas);
+  if (!force && hashDiff(hash, lastHash) < 6) {
+    setStatus("Watching… frame unchanged, no scan burned. " + quotaText());
+    return;
+  }
+  lastHash = hash;
+  lastCallAt = now;
+  scanning = true;
+  setStatus("Scanning…");
+  try {
+    const jpeg = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.82));
+    quotaBump();
+    const idx = await ensureCatalog();
+    const result = await visualId(jpeg);
+    const detections = (result.detections || []).filter((d) => d && d.name);
+    if (!detections.length) {
+      setPill("NO CARD", true);
+      setStatus("No card detected in the scan area. " + quotaText());
+      return;
+    }
+    const det = detections[0];
+    candidates = idx.candidatesFor(det).slice(0, 12).map((c) => c.row);
+    candIdx = 0;
+    if (candidates.length) {
+      const conf = det.confidence ? " · " + det.confidence : "";
+      await showRow(candidates[0], "Possible (visual)" + conf);
+      setStatus("Scanned " + new Date().toLocaleTimeString() + " · " + quotaText() +
+        (priceDate ? " · prices " + priceDate : ""));
+    } else {
+      setPill("NO MATCH", true);
+      setStatus("Saw “" + det.name + "” but no catalog printing matched. Try search. " + quotaText());
+    }
+  } catch (e) {
+    setStatus("Scan failed: " + String(e && e.message || e));
+  } finally {
+    scanning = false;
+  }
+}
+
+function scanVideo(force) {
+  const v = $("video");
+  if (!stream || !v.videoWidth) {
+    if (force) setStatus("Start capture first — or paste/drop a screenshot.");
+    return;
+  }
+  scanCanvas(grabCanvas(v, v.videoWidth, v.videoHeight), force);
+}
+$("scanbtn").onclick = () => scanVideo(true);
+setInterval(() => { if (auto) scanVideo(false); }, CHECK_MS);
+
+function syncAuto() {
+  $("autobtn").textContent = "Auto: " + (auto ? "ON" : "OFF");
+  $("autobtn").className = auto ? "" : "off";
+}
+$("autobtn").onclick = () => {
+  auto = !auto; syncAuto();
+  setStatus(auto ? "Auto-scan on — scans only when the frame changes." : "Auto-scan off.");
+};
+
+// ---------- capture ----------
+$("startbtn").onclick = async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    setStatus("This browser can't share a tab here. Open the companion in desktop Chrome/Edge, or paste a screenshot.");
+    return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 5 },
+      audio: false,
+      preferCurrentTab: false,
+    });
+  } catch (e) {
+    setStatus("Capture cancelled. Click Start capture and pick the stream tab.");
+    return;
+  }
+  const v = $("video");
+  v.srcObject = stream;
+  await v.play().catch(() => {});
+  $("empty").style.display = "none";
+  $("stopbtn").disabled = false;
+  lastHash = null;
+  const track = stream.getVideoTracks()[0];
+  if (track) track.addEventListener("ended", stopCapture);
+  v.addEventListener("loadedmetadata", drawCropBox, { once: true });
+  setTimeout(drawCropBox, 300);
+  setStatus("Capturing. Tighten the green box around the card. " + quotaText());
+  setPill("WATCHING");
+};
+function stopCapture() {
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = null;
+  $("video").srcObject = null;
+  $("empty").style.display = "flex";
+  $("stopbtn").disabled = true;
+  drawCropBox();
+  setPill("READY");
+  setStatus("Capture stopped. Search still works. " + quotaText());
+}
+$("stopbtn").onclick = stopCapture;
+
+// ---------- screenshot paste / drop / file ----------
+async function scanImageBlob(blob) {
+  try {
+    const bmp = await createImageBitmap(blob);
+    // screenshots are already framed — scan the crop area of the image
+    scanCanvas(grabCanvas(bmp, bmp.width, bmp.height), true);
+  } catch (e) {
+    setStatus("Couldn't read that image.");
+  }
+}
+window.addEventListener("paste", (e) => {
+  const item = [...(e.clipboardData || {}).items || []].find((i) => i.type.startsWith("image/"));
+  if (item) { e.preventDefault(); scanImageBlob(item.getAsFile()); }
+});
+window.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drop"); });
+window.addEventListener("dragleave", () => document.body.classList.remove("drop"));
+window.addEventListener("drop", (e) => {
+  e.preventDefault();
+  document.body.classList.remove("drop");
+  const f = [...e.dataTransfer.files].find((x) => x.type.startsWith("image/"));
+  if (f) scanImageBlob(f);
+});
+$("fileinput").addEventListener("change", (e) => {
+  if (e.target.files[0]) scanImageBlob(e.target.files[0]);
+  e.target.value = "";
+});
+
+// ---------- open stream ----------
+$("openbtn").onclick = () => {
+  const url = $("streamurl").value.trim();
+  if (!/^https:\/\/(www\.)?(tiktok\.com|whatnot\.com)\//i.test(url)) {
+    setStatus("Paste a tiktok.com or whatnot.com live URL first.");
+    return;
+  }
+  window.open(url, "_blank", "noopener");
+  setStatus("Stream opened in a new tab. Now Start capture and pick that tab.");
+};
+
+// ---------- manual search ----------
+let searchTimer = null;
+$("search").addEventListener("input", (e) => {
+  clearTimeout(searchTimer);
+  const q = e.target.value.trim();
+  if (q.length < 3) { $("results").style.display = "none"; return; }
+  searchTimer = setTimeout(async () => {
+    try {
+      const idx = await ensureCatalog();
+      const rows = idx.search(q, 8);
+      const box = $("results");
+      if (!rows.length) { box.style.display = "none"; return; }
+      box.innerHTML = "";
+      for (const row of rows) {
+        const d = document.createElement("div");
+        const b = document.createElement("b"); b.textContent = usd(row.market);
+        d.appendChild(b);
+        d.appendChild(document.createTextNode(
+          row.name + " · " + (row.number || "") + " · " + row.set));
+        d.onclick = () => {
+          candidates = rows; candIdx = rows.indexOf(row);
+          showRow(row, "SEARCH");
+          box.style.display = "none";
+        };
+        box.appendChild(d);
+      }
+      box.style.display = "block";
+    } catch (err) {
+      setStatus("Catalog not loaded yet — check connection.");
+    }
+  }, 250);
+});
+
+// ---------- boot ----------
+syncQuota();
+syncAuto();
+syncCropUI();
+ensureCatalog()
+  .then(() => setStatus("Catalog ready" + (priceDate ? " · prices " + priceDate : "") +
+    ". Start capture and pick the stream tab. " + quotaText()))
+  .catch((e) => setStatus("Catalog failed to load: " + String(e && e.message || e)));
+
+</script>
+</body>
+</html>
