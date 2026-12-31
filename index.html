@@ -229,6 +229,7 @@ form .check input{width:20px; height:20px; min-height:0;}
       <select id="sealed-era" aria-label="Era"></select>
       <select id="sealed-type" aria-label="Type"></select>
       <select id="sealed-sort" aria-label="Sort">
+        <option value="newest" selected>Newest set first</option>
         <option value="price-desc">Price: high → low</option>
         <option value="price-asc">Price: low → high</option>
         <option value="gap-desc">MSRP gap: biggest</option>
@@ -248,6 +249,7 @@ form .check input{width:20px; height:20px; min-height:0;}
       <select id="cards-set" aria-label="Set"></select>
       <select id="cards-rarity" aria-label="Rarity"></select>
       <select id="cards-sort" aria-label="Sort">
+        <option value="chases" selected>Current chases</option>
         <option value="price-desc">Price: high → low</option>
         <option value="price-asc">Price: low → high</option>
         <option value="name">Name A–Z</option>
@@ -1190,6 +1192,7 @@ function applyCardsLang(data, lang, append){
     id: r[0], name: r[1],
     set: data.sets[r[2]] ? data.sets[r[2]][1] : '',
     abbr: data.sets[r[2]] ? data.sets[r[2]][2] : '',
+    release: data.sets[r[2]] ? (data.sets[r[2]][3] || '') : '',
     number: r[3] || '',
     rarity: data.rarities[r[4]] || '',
     variant: data.variants[r[5]] || '',
@@ -1276,12 +1279,29 @@ function renderSealed(){
     (!msrpOnly || p.msrp != null) &&
     qt.every(t => norm(p.name + ' ' + p.set).includes(t)));
   const gap = p => p.msrp == null ? -Infinity : p.market_price - p.msrp;
+  // App parity (Paul Dec 30, 2026): newest set first by
+  // default, not most expensive. Era rank + newest product
+  // id per set as recency proxy, same as the app.
+  const eraRank = {'Mega Evolution':0,'Scarlet & Violet':1,'Sword & Shield':2,
+    'Sun & Moon':3,'XY':4,'Black & White':5,'EX to HeartGold SoulSilver':6,
+    'Wizards of the Coast':7};
+  const newestIdBySet = {};
+  for (const p of sealed.products){
+    const k = (p.era || 'Other') + '|' + p.set;
+    if (p.id > (newestIdBySet[k] ?? -1)) newestIdBySet[k] = p.id;
+  }
   rows.sort((a,b) =>
     sort === 'price-asc' ? a.market_price - b.market_price :
     sort === 'gap-desc' ? gap(b) - gap(a) :
     sort === 'name' ? a.name.localeCompare(b.name) :
+    sort === 'price-desc' ? b.market_price - a.market_price :
+    ((eraRank[a.era] ?? 99) - (eraRank[b.era] ?? 99)) ||
+    ((newestIdBySet[(b.era||'Other')+'|'+b.set] ?? -1) -
+     (newestIdBySet[(a.era||'Other')+'|'+a.set] ?? -1)) ||
+    a.set.localeCompare(b.set) ||
     b.market_price - a.market_price);
   $('#sealed-count').textContent = rows.length.toLocaleString() + ' sealed products' +
+    (sort === 'newest' ? ' — newest sets first' : '') +
     (rows.length > 150 ? ' — showing first 150, search to narrow' : '');
   box.innerHTML = '<ul class="rows">' + rows.slice(0,150).map(p =>
     '<li data-sealed="' + p.id + '"' +
@@ -1361,12 +1381,24 @@ function renderCards(){
   const searching = rows !== null;
   if (!searching) rows = cardRows.filter(r => r.market != null);
   rows = rows.filter(r => (!set || r.set === set) && (!rarity || r.rarity === rarity));
+  // App parity: current chases = recent sets weighted by
+  // market price, honestly not live trends (same score).
+  const priceMs = cards && cards.price_date ? Date.parse(cards.price_date) : NaN;
+  const chaseScore = r => {
+    let ageYears = 8;
+    const rel = r.release ? Date.parse(r.release) : NaN;
+    if (!isNaN(priceMs) && !isNaN(rel) && rel < priceMs)
+      ageYears = Math.min(8, Math.max(0, (priceMs - rel) / 31557600000));
+    return Math.log(Math.max(r.market || 0, 0.01)) - ageYears * 0.45;
+  };
   rows.sort((a,b) =>
     sort === 'price-asc' ? (a.market ?? Infinity) - (b.market ?? Infinity) :
     sort === 'name' ? a.name.localeCompare(b.name) || (b.market||0) - (a.market||0) :
-    (b.market||0) - (a.market||0));
+    sort === 'price-desc' ? (b.market||0) - (a.market||0) :
+    chaseScore(b) - chaseScore(a) || (b.market||0) - (a.market||0) ||
+    a.name.localeCompare(b.name));
   $('#cards-count').textContent = (searching ? rows.length.toLocaleString() + ' matching printings'
-      : cardRows.length.toLocaleString() + ' printings — most valuable first, search by name/number/set') +
+      : cardRows.length.toLocaleString() + ' printings — current chases first (recent sets weighted by price, not live trends), search by name/number/set') +
     (rows.length > 100 ? ' — showing first 100' : '');
   box.innerHTML = '<ul class="rows">' + rows.slice(0,100).map(r => {
     const key = libKey({kind:r.kind, productId:r.id, variant:r.variant});
