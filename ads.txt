@@ -1,0 +1,5 @@
+# FairBid ads.txt — placeholder (Dec 30, 2026).
+# No publisher ID yet: Paul completes AdSense signup, then replace
+# this file's contents with the exact line Google provides, e.g.
+# google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
+# Do not invent a publisher ID. See ADSENSE-SETUP.md.
